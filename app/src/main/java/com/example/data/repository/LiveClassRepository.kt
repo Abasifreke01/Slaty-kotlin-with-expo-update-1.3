@@ -85,13 +85,42 @@ class LiveClassRepository(
         }
     }
 
+    suspend fun deleteLiveClass(sessionId: String) {
+        val fs = firestore ?: return
+        try {
+            fs.collection(COLLECTION_LIVE_CLASSES).document(sessionId).delete().await()
+            Log.i(TAG, "Deleted live class $sessionId from Firestore")
+        } catch (e: Exception) {
+            Log.w(TAG, "Error deleting live class: ${e.message}")
+        }
+    }
+
+    suspend fun seedDefaultLiveClassesIfNeeded(defaults: List<LiveClassSession>) {
+        val fs = firestore ?: return
+        try {
+            val metaRef = fs.collection(COLLECTION_LIVE_ROOMS).document("slaty_seed_meta")
+            val metaSnap = metaRef.get().await()
+            if (metaSnap.exists() && metaSnap.getBoolean("liveClassesSeeded") == true) {
+                return
+            }
+            val existing = fs.collection(COLLECTION_LIVE_CLASSES).limit(1).get().await()
+            if (existing.isEmpty) {
+                defaults.forEach { session ->
+                    publishLiveClass(session)
+                }
+            }
+            metaRef.set(mapOf("liveClassesSeeded" to true), SetOptions.merge()).await()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error seeding default live classes: ${e.message}")
+        }
+    }
+
     /**
      * Real-time stream of all active live classes synced across devices.
      */
     fun observeLiveClasses(): Flow<List<LiveClassSession>> = callbackFlow {
         val fs = firestore
         if (fs == null) {
-            trySend(emptyList())
             close()
             return@callbackFlow
         }
@@ -517,7 +546,12 @@ class LiveClassRepository(
                 .get()
                 .await()
             matching.documents.forEach { doc ->
-                doc.reference.update("isLive", false)
+                doc.reference.update(
+                    mapOf(
+                        "isLive" to false,
+                        "scheduledTime" to "Class Held • Ended"
+                    )
+                )
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error ending class: ${e.message}")

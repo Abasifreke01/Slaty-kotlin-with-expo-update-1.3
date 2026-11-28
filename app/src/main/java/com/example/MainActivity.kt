@@ -722,6 +722,8 @@ fun SlatyApp(
                             TutorDashboardScreen(
                                 user = currentUser,
                                 tasks = tasks,
+                                liveClasses = liveClasses,
+                                onDeleteClass = { id -> viewModel.deleteLiveClass(id) },
                                 onCompleteTask = { taskId -> viewModel.completeTaskByTutor(taskId) },
                                 onFindTopicsClick = { viewModel.setTutorTab(TutorTab.FIND_TOPICS) },
                                 onHostClassClick = { viewModel.setTutorTab(TutorTab.HOST_CLASS) }
@@ -735,6 +737,8 @@ fun SlatyApp(
                         }
                         TutorTab.HOST_CLASS -> {
                             TutorHostClassScreen(
+                                liveClasses = liveClasses,
+                                onDeleteClass = { id -> viewModel.deleteLiveClass(id) },
                                 onStartClass = { title, fee, subj, date, time, duration ->
                                     viewModel.hostNewLiveClass(title, fee, subj, date, time, duration)
                                 }

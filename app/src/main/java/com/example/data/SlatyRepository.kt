@@ -187,12 +187,9 @@ class SlatyRepository(private val context: Context) {
         // Real-time synchronization of live video classes across devices
         repoScope.launch {
             try {
+                liveClassRepository.seedDefaultLiveClassesIfNeeded(_liveClasses.value)
                 liveClassRepository.observeLiveClasses().collect { remoteList ->
-                    if (remoteList.isNotEmpty()) {
-                        val currentList = _liveClasses.value
-                        val merged = (remoteList + currentList).distinctBy { it.roomCode }
-                        _liveClasses.value = merged
-                    }
+                    _liveClasses.value = remoteList
                 }
             } catch (e: Exception) {
                 android.util.Log.w("SlatyRepo", "Live classes sync error: ${e.message}")
@@ -991,6 +988,18 @@ class SlatyRepository(private val context: Context) {
             liveClassRepository.publishLiveClass(newClass)
         }
         return newClass
+    }
+
+    fun deleteLiveClass(sessionId: String) {
+        _liveClasses.value = _liveClasses.value.filterNot { it.id == sessionId }
+        repoScope.launch {
+            try {
+                liveClassRepository.deleteLiveClass(sessionId)
+                Log.i("SlatyRepository", "Deleted live class $sessionId successfully")
+            } catch (e: Exception) {
+                Log.w("SlatyRepository", "Failed deleting live class: ${e.message}")
+            }
+        }
     }
 
     // Chat Operations

@@ -602,4 +602,23 @@ class ExampleRobolectricTest {
         assertEquals("comm_1", onlineEvent.communityId)
         assertEquals("Ngozi Eze", onlineEvent.senderName)
     }
+
+    @Test
+    fun `test create and delete live class removes it from dashboards`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = com.example.data.SlatyRepository(context)
+
+        val created = repository.createLiveClass(
+            title = "Held Thermodynamics Class",
+            fee = 0.0,
+            subject = "Physics",
+            scheduledDate = "Today",
+            scheduledTime = "Starting Now",
+            durationMinutes = 60
+        )
+        assertTrue(repository.liveClasses.value.any { it.id == created.id })
+
+        repository.deleteLiveClass(created.id)
+        assertTrue(repository.liveClasses.value.none { it.id == created.id })
+    }
 }

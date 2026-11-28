@@ -190,7 +190,9 @@ fun SlatyTutorBottomBar(
                         Text(
                             text = tab.title,
                             color = color,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }

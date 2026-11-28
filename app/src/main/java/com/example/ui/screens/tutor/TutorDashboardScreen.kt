@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.LiveClassSession
 import com.example.model.TaskItem
 import com.example.model.TaskStatus
 import com.example.model.User
@@ -33,9 +34,52 @@ fun TutorDashboardScreen(
     onCompleteTask: (String) -> Unit,
     onFindTopicsClick: () -> Unit,
     onHostClassClick: () -> Unit,
+    liveClasses: List<LiveClassSession> = emptyList(),
+    onDeleteClass: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showBanner by remember { mutableStateOf(true) }
+    var classPendingDelete by remember { mutableStateOf<LiveClassSession?>(null) }
+
+    classPendingDelete?.let { targetClass ->
+        AlertDialog(
+            onDismissRequest = { classPendingDelete = null },
+            containerColor = SlatyDarkSurface,
+            title = {
+                Text(
+                    text = "Delete Held Class?",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${targetClass.title}\" from all students' dashboards immediately?",
+                    color = SlatyTextSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteClass(targetClass.id)
+                        classPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = SlatyError),
+                    modifier = Modifier.testTag("dashboard_confirm_delete_class")
+                ) {
+                    Text("Delete Everywhere", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { classPendingDelete = null }) {
+                    Text("Cancel", color = Color.White)
+                }
+            }
+        )
+    }
 
     val myTasks = tasks.filter {
         it.acceptedByTutorId != null || it.status != TaskStatus.PENDING
@@ -198,6 +242,151 @@ fun TutorDashboardScreen(
                     Icon(Icons.Default.VideoCall, contentDescription = null, tint = SlatyMint, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Host Class", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+
+        // Hosted & Held Live Classes Quick Section (Always visible)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "My Hosted & Held Classes (${liveClasses.size})",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onHostClassClick) {
+                    Text("Host Class Studio", color = SlatyMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        if (liveClasses.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF1F1C2F),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
+                    modifier = Modifier.fillMaxWidth().testTag("dashboard_empty_hosted_classes")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VideoCall,
+                            contentDescription = null,
+                            tint = SlatyMint,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "No hosted or held classes yet",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "When you host or schedule a class, it will appear here with an option to delete it from student dashboards anytime.",
+                            color = SlatyTextSecondary,
+                            fontSize = 12.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onHostClassClick,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SlatyPrimary),
+                            modifier = Modifier.height(40.dp).testTag("dashboard_create_first_class_button")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Host or Schedule Class", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        } else {
+            items(liveClasses, key = { "dash_${it.id}" }) { session ->
+                val isHeld = session.scheduledTime.contains("Held", ignoreCase = true) ||
+                    session.scheduledTime.contains("Ended", ignoreCase = true)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF1F1C2F),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
+                    modifier = Modifier.fillMaxWidth().testTag("dashboard_live_class_${session.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = when {
+                                        session.isLive -> Color(0x33FF5252)
+                                        isHeld -> Color(0x33FFD166)
+                                        else -> Color(0xFF28233D)
+                                    }
+                                ) {
+                                    Text(
+                                        text = when {
+                                            session.isLive -> "LIVE NOW"
+                                            isHeld -> "HELD • ENDED"
+                                            else -> session.scheduledTime
+                                        },
+                                        color = when {
+                                            session.isLive -> Color(0xFFFF5252)
+                                            isHeld -> SlatyAccentYellow
+                                            else -> SlatyMint
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (session.fee <= 0.0) "FREE" else "₦${session.fee.toInt()}",
+                                    color = SlatyMint,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = session.title,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${session.subject} • ${session.durationMinutes} mins",
+                                color = SlatyTextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { classPendingDelete = session },
+                            modifier = Modifier.testTag("dashboard_delete_class_${session.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete class from all students' dashboards",
+                                tint = SlatyError
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -21,7 +21,7 @@ enum class StudentTab(val title: String) {
 enum class TutorTab(val title: String) {
     HOME("Home"),
     FIND_TOPICS("Find"),
-    HOST_CLASS("Live"),
+    HOST_CLASS("Host Class"),
     CONNECT("Connect"),
     PAYOUTS("Payouts")
 }
@@ -628,6 +628,11 @@ class SlatyViewModel(application: Application) : AndroidViewModel(application) {
             tutorId = session.tutorId,
             tutorName = session.tutorName
         )
+    }
+
+    fun deleteLiveClass(sessionId: String) {
+        repository.deleteLiveClass(sessionId)
+        showFeedback("Live class deleted from all students' dashboards.")
     }
 
     fun submitTutorRating(

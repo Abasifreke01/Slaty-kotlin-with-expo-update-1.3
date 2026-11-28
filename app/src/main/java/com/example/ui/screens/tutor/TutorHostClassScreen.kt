@@ -24,12 +24,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.LiveClassSession
 import com.example.ui.screens.student.defaultTextFieldColors
 import com.example.ui.theme.*
 
 @Composable
 fun TutorHostClassScreen(
     onStartClass: (title: String, fee: Double, subject: String, scheduledDate: String, scheduledTime: String, durationMinutes: Int) -> Unit,
+    liveClasses: List<LiveClassSession> = emptyList(),
+    onDeleteClass: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -49,10 +52,52 @@ fun TutorHostClassScreen(
     var durationMinutes by remember { mutableStateOf(60) }
 
     var generatedLink by remember { mutableStateOf<String?>(null) }
+    var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Host New Class, 1 = My Hosted & Held
+    var classPendingDelete by remember { mutableStateOf<LiveClassSession?>(null) }
 
     val dateOptions = listOf("Today", "Tomorrow", "Pick Date")
     val timeOptions = listOf("Starting Now", "10:00 AM", "2:00 PM", "4:00 PM", "6:00 PM", "Pick Time")
     val durationOptions = listOf(30, 45, 60, 90)
+
+    classPendingDelete?.let { targetClass ->
+        AlertDialog(
+            onDismissRequest = { classPendingDelete = null },
+            containerColor = SlatyDarkSurface,
+            title = {
+                Text(
+                    text = "Delete Held Class?",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${targetClass.title}\" from all students' dashboards immediately?",
+                    color = SlatyTextSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteClass(targetClass.id)
+                        classPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = SlatyError),
+                    modifier = Modifier.testTag("confirm_delete_class_button")
+                ) {
+                    Text("Delete Everywhere", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { classPendingDelete = null }) {
+                    Text("Cancel", color = Color.White)
+                }
+            }
+        )
+    }
 
     Column(
         modifier = modifier
@@ -63,25 +108,150 @@ fun TutorHostClassScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Host a Live Class",
+            text = "Live Class Studio",
             color = Color.White,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
 
-        Text(
-            text = "Create an instant HD interactive video classroom. Host for free or set a ticket fee, choose your scheduled date and time, and share your link with students.",
-            color = SlatyTextSecondary,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
-
+        // Prominent Top Tab Bar: Host New Class vs My Hosted & Held Classes
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF1F1C2F),
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF151320),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
             modifier = Modifier.fillMaxWidth()
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    onClick = { selectedSectionTab = 0 },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selectedSectionTab == 0) SlatyPrimary else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("tab_host_new_class")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VideoCall,
+                            contentDescription = null,
+                            tint = if (selectedSectionTab == 0) Color.White else SlatyTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Host New Class",
+                            color = if (selectedSectionTab == 0) Color.White else SlatyTextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = { selectedSectionTab = 1 },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selectedSectionTab == 1) SlatyPrimary else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("tab_my_hosted_classes")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = null,
+                            tint = if (selectedSectionTab == 1) Color.White else SlatyMint,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Hosted & Held (${liveClasses.size})",
+                            color = if (selectedSectionTab == 1) Color.White else SlatyMint,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectedSectionTab == 0) {
+            // Quick banner jumping to Hosted & Held Classes
+            Surface(
+                onClick = { selectedSectionTab = 1 },
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF162534),
+                border = androidx.compose.foundation.BorderStroke(1.dp, SlatyMint.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("banner_manage_held_classes")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = null,
+                        tint = SlatyMint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "My Hosted & Held Classes (${liveClasses.size})",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Tap here to switch tabs or scroll down to view and delete",
+                            color = SlatyMint.copy(alpha = 0.9f),
+                            fontSize = 12.sp
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = SlatyMint,
+                        contentColor = Color.Black
+                    ) {
+                        Text(
+                            text = "Manage",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Create an instant HD interactive video classroom. Host for free or set a ticket fee, choose your scheduled date and time, and share your link with students.",
+                color = SlatyTextSecondary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF1F1C2F),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Class details
                 OutlinedTextField(
@@ -471,7 +641,198 @@ fun TutorHostClassScreen(
                 }
             }
         }
+            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider(color = Color(0xFF282538), thickness = 1.dp)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "My Hosted & Held Classes (${liveClasses.size})",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = { selectedSectionTab = 1 }) {
+                    Text("Switch to Tab", color = SlatyMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(
+                text = "Classes you have scheduled or held. Delete completed or held classes to remove them instantly from all students' dashboards.",
+                color = SlatyTextSecondary,
+                fontSize = 12.sp
+            )
+            HostedAndHeldClassesList(
+                liveClasses = liveClasses,
+                onDeleteClick = { classPendingDelete = it },
+                onHostNewClick = { selectedSectionTab = 0 }
+            )
+        } else {
+            // MY HOSTED & HELD CLASSES TAB
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "My Hosted & Held Classes (${liveClasses.size})",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = { selectedSectionTab = 0 }) {
+                    Text("+ Host New", color = SlatyMint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(
+                text = "Delete completed or held classes to remove them instantly from all students' dashboards.",
+                color = SlatyTextSecondary,
+                fontSize = 12.sp
+            )
+
+            HostedAndHeldClassesList(
+                liveClasses = liveClasses,
+                onDeleteClick = { classPendingDelete = it },
+                onHostNewClick = { selectedSectionTab = 0 }
+            )
+        }
 
         Spacer(modifier = Modifier.height(120.dp))
+    }
+}
+
+@Composable
+private fun HostedAndHeldClassesList(
+    liveClasses: List<LiveClassSession>,
+    onDeleteClick: (LiveClassSession) -> Unit,
+    onHostNewClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (liveClasses.isEmpty()) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF1F1C2F),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
+            modifier = modifier.fillMaxWidth().testTag("empty_hosted_held_classes")
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VideoCall,
+                    contentDescription = null,
+                    tint = SlatyMint.copy(alpha = 0.7f),
+                    modifier = Modifier.size(36.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "No live classes scheduled or held yet",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "When you host or schedule an interactive class, it will appear here so you can delete it from all students' dashboards whenever finished.",
+                    color = SlatyTextSecondary,
+                    fontSize = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onHostNewClick,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SlatyPrimary)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Host New Class", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            liveClasses.forEach { session ->
+                val isHeld = session.scheduledTime.contains("Held", ignoreCase = true) ||
+                    session.scheduledTime.contains("Ended", ignoreCase = true)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF1F1C2F),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF332D48)),
+                    modifier = Modifier.fillMaxWidth().testTag("tutor_class_item_${session.id}")
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = when {
+                                    session.isLive -> Color(0x33FF5252)
+                                    isHeld -> Color(0x33FFD166)
+                                    else -> Color(0xFF28233D)
+                                }
+                            ) {
+                                Text(
+                                    text = when {
+                                        session.isLive -> "LIVE NOW"
+                                        isHeld -> "HELD • ENDED"
+                                        else -> session.scheduledTime
+                                    },
+                                    color = when {
+                                        session.isLive -> Color(0xFFFF5252)
+                                        isHeld -> SlatyAccentYellow
+                                        else -> SlatyMint
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+
+                            Text(
+                                text = if (session.fee <= 0.0) "FREE" else "₦${session.fee.toInt()}",
+                                color = SlatyMint,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Text(
+                            text = session.title,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            text = "Tutor: ${session.tutorName} • Subject: ${session.subject} • ${session.durationMinutes} mins",
+                            color = SlatyTextSecondary,
+                            fontSize = 12.sp
+                        )
+
+                        OutlinedButton(
+                            onClick = { onDeleteClick(session) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SlatyError),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, SlatyError.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("delete_class_${session.id}")
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete Class", tint = SlatyError, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Delete from All Students' Dashboards", color = SlatyError, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
